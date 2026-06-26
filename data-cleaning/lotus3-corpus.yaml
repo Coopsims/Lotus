@@ -1,0 +1,141 @@
+# lotus3-corpus.yaml
+# Configuration for the Lotus 3 quality-filtered training corpus.
+# All token budgets are in *tokens* (integers or scientific notation).
+# Edit ratios/budget here; no code changes needed.
+
+# ---------------------------------------------------------------------------
+# Output
+# ---------------------------------------------------------------------------
+output_dir: "F:/llm-data-lotus3"       # new dir; old Pile data is untouched
+h5_filename: "tokens.h5"               # must stay "tokens.h5" for data.py
+h5_dataset_name: "tokens"              # must stay "tokens" for data.py
+
+# ---------------------------------------------------------------------------
+# Tokenizer  (MUST match the rest of the Lotus series)
+# ---------------------------------------------------------------------------
+tokenizer: "gpt2"                      # tiktoken r50k_base, vocab 50257
+
+# ---------------------------------------------------------------------------
+# Token budget
+# ---------------------------------------------------------------------------
+total_tokens: 80_000_000_000           # 80 B tokens on disk
+
+# ---------------------------------------------------------------------------
+# Corpus blend  (fractions must sum to 1.0)
+# ---------------------------------------------------------------------------
+# LOCAL DOWNLOAD (fast path):
+#   Each source has an optional `local_dir` field.  When set, the script reads
+#   local Parquet files instead of streaming from HuggingFace (10-50x faster).
+#   Leave local_dir commented out (or set to null) to fall back to streaming.
+#
+#   Download commands (run once, then set local_dir):
+#
+#   FineWeb-Edu (sample-100BT, ~400 GB Parquet):
+#     uv run hf download HuggingFaceFW/fineweb-edu `
+#       --repo-type dataset --include "sample/100BT/*.parquet" `
+#       --local-dir F:/hf-cache/fineweb-edu
+#
+#   FineWeb regular (CC-MAIN-2024-10 subset, ~200 GB Parquet):
+#     uv run hf download HuggingFaceFW/fineweb `
+#       --repo-type dataset --include "data/CC-MAIN-2024-10/*.parquet" `
+#       --local-dir F:/hf-cache/fineweb
+#
+#   StarCoderData code (~200 GB Parquet, files are in per-language subdirs):
+#     uv run hf download bigcode/starcoderdata `
+#       --repo-type dataset --include "**/*.parquet" `
+#       --local-dir F:/hf-cache/starcoderdata
+#
+#   FineMath (finemath-4plus, ~30 GB Parquet):
+#     uv run hf download HuggingFaceTB/finemath `
+#       --repo-type dataset --include "finemath-4plus/*.parquet" `
+#       --local-dir F:/hf-cache/finemath
+#
+#   SlimPajama-627B (~900 GB Parquet — large; download only needed subsets):
+#     uv run hf download cerebras/SlimPajama-627B `
+#       --repo-type dataset `
+#       --include "train/chunk*/*.parquet" `
+#       --local-dir F:/hf-cache/slimpajama
+#
+#   Cosmopedia stories (~20 GB Parquet):
+#     uv run hf download HuggingFaceTB/cosmopedia `
+#       --repo-type dataset --include "data/stories/*.parquet" `
+#       --local-dir F:/hf-cache/cosmopedia
+#
+# ---------------------------------------------------------------------------
+sources:
+
+  # --------------------------------------------------------------------------
+  # Option A (default): FineWeb-Edu — quality-filtered educational web text.
+  # Option B: Regular FineWeb — broader web text, less filtered.
+  #   To switch to regular FineWeb:
+  #     1. Change hf_dataset to "HuggingFaceFW/fineweb"
+  #     2. Change hf_config to "CC-MAIN-2024-10"  (or any CC-MAIN-* snapshot)
+  #     3. Update local_dir to F:/hf-cache/fineweb  (if using local download)
+  # --------------------------------------------------------------------------
+  fineweb_edu:
+    hf_dataset: "HuggingFaceFW/fineweb-edu"
+    hf_config: "sample-100BT"
+    hf_split: "train"
+    text_field: "text"
+    fraction: 0.75                     # 60 B tokens
+    gated: false
+    local_dir: "F:/hf-cache/fineweb-edu"
+
+  code:
+    hf_dataset: "bigcode/starcoderdata"
+    hf_config: null                    # no sub-config needed
+    hf_split: "train"
+    text_field: "content"
+    fraction: 0.125                    # 10 B tokens
+    gated: false
+    local_dir: "F:/hf-cache/starcoderdata"
+
+  math:
+    hf_dataset: "HuggingFaceTB/finemath"
+    hf_config: "finemath-4plus"
+    hf_split: "train"
+    text_field: "text"
+    fraction: 0.075                    # 6 B tokens
+    gated: false
+    local_dir: "F:/hf-cache/finemath"
+
+  synthetic:
+    hf_dataset: "HuggingFaceTB/cosmopedia"
+    hf_config: "stories"               # largest open sub-config
+    hf_split: "train"
+    text_field: "text"
+    fraction: 0.05                     # 4 B tokens
+    gated: false
+    local_dir: "F:/hf-cache/cosmopedia"
+
+# ---------------------------------------------------------------------------
+# HDF5 write settings  (match existing pipeline exactly)
+# ---------------------------------------------------------------------------
+h5_chunk_tokens: 1_048_576            # 1 M tokens per chunk (= 2 MB)
+h5_compression: "lzf"
+flush_every_tokens: 8_000_000         # flush RAM buffer every 8 M tokens
+
+# ---------------------------------------------------------------------------
+# Deduplication  (MinHash / LSH near-dedup across all sources)
+# ---------------------------------------------------------------------------
+dedup:
+  enabled: true
+  num_perm: 128                        # MinHash permutations (higher = more accurate)
+  threshold: 0.85                      # Jaccard similarity threshold
+  ngram_size: 5                        # character n-gram size for shingling
+  band_size: 4                         # LSH band size  (num_perm must be divisible)
+
+# ---------------------------------------------------------------------------
+# Reproducibility
+# ---------------------------------------------------------------------------
+seed: 17
+
+# ---------------------------------------------------------------------------
+# Dry-run / smoke-test mode
+# Assembles a tiny proportional blend so the full pipeline can be validated
+# before committing to the 80 B run.
+# ---------------------------------------------------------------------------
+dry_run:
+  enabled: false                       # set true (or pass --dry-run) to activate
+  total_tokens: 50_000_000            # 50 M tokens total (proportional blend)
+  output_dir: "F:/llm-data-lotus3-dryrun"

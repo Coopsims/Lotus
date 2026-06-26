@@ -1,0 +1,33 @@
+[project]
+name = "local-llm"
+version = "0.1.0"
+requires-python = ">=3.13"
+dependencies = [
+    "h5py>=3.16.0",
+    "langdetect>=1.0.9",
+    "nltk>=3.9.4",
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "pyarrow>=15.0",
+    "pyspark>=4.1.2",
+    "torch==2.7.0",
+    "requests>=2.34.2",
+    "tiktoken>=0.13.0",
+    "tqdm>=4.68.2",
+    "xxhash>=3.7.0",
+    "zstandard>=0.25.0",
+    "datasets>=5.0.0",
+    "datasketch>=1.10.0",
+    "pyyaml>=6.0.3",
+    "huggingface-hub>=1.21.0",
+]
+
+# Resolve torch from PyTorch's CUDA 12.8 wheel index so training runs on the
+# GPU. Switch the URL to .../whl/cpu if you need a CPU-only build instead.
+[tool.uv.sources]
+torch = { index = "pytorch-cuda" }
+
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
